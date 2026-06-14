@@ -4,13 +4,14 @@ from pathlib import Path
 
 from app.config.settings import settings
 from app.utils.logger import log
+from app.utils.paths import NAUKRI_SESSION_FILE
 
 try:
 	from playwright.sync_api import sync_playwright
 except Exception:
 	sync_playwright = None
 
-SESSION_FILE = "storage/naukri_session.json"
+SESSION_FILE = str(NAUKRI_SESSION_FILE)
 
 def login() -> bool:
 	"""Log in to Naukri and save session state."""

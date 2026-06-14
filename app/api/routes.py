@@ -15,8 +15,13 @@ from app.agents.linkedin.login import LinkedInLogin
 from app.agents.naukri.login import login as naukri_login
 from app.scheduler.task_runner import run_search_pipeline
 from app.config.settings import settings
+from app.utils.logger import log
 
 router = APIRouter()
+
+# In-memory status of the most recent /run invocation so callers can poll
+# whether a background pipeline succeeded or failed.
+_run_status: dict = {"state": "idle", "result": None, "error": None}
 
 DASHBOARD_HTML = Path(__file__).with_name("dashboard.html").read_text(encoding="utf-8")
 
@@ -83,11 +88,19 @@ def run_agent_endpoint(resume: str = "resumes/VIKRAM_GUNTUKA_RESUME.pdf", max_ap
 	import threading
 
 	def _run():
+		_run_status.update(state="running", result=None, error=None)
 		try:
-			run_agent(resume_path=resume, max_applications=max_applications)
+			result = run_agent(resume_path=resume, max_applications=max_applications)
+			_run_status.update(state="completed", result=result, error=None)
 		except Exception as exc:
 			log.error(f"Agent run failed: {exc}")
+			_run_status.update(state="failed", error=str(exc))
 
 	# Run in background thread so API responds immediately
 	threading.Thread(target=_run, daemon=True).start()
 	return {"message": "Job agent started", "resume": resume, "max_applications": max_applications}
+
+@router.get("/run/status", tags=["agents"])
+def run_status():
+	"""Return the status of the most recent /run invocation."""
+	return _run_status

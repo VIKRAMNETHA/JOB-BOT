@@ -2,8 +2,9 @@ from pathlib import Path
 
 from app.config.settings import settings
 from app.utils.logger import log
+from app.utils.paths import LINKEDIN_SESSION_FILE
 
-SESSION_FILE = "storage/linkedin_session.json"
+SESSION_FILE = str(LINKEDIN_SESSION_FILE)
 
 try:
 	from playwright.sync_api import sync_playwright

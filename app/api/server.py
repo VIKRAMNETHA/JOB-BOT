@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
 from app.database.db import init_db
 from app.api.routes import router
+from app.utils.paths import SCREENSHOTS_DIR, ensure_dirs
 
 def create_app() -> FastAPI:
 	"""Create and configure the FastAPI application."""
@@ -15,13 +16,22 @@ def create_app() -> FastAPI:
 		version="0.1.0"
 	)
 
+	# CORS: `allow_origins=["*"]` together with `allow_credentials=True` is
+	# rejected by browsers, so credentials are disabled with the wildcard.
+	# Override the allowed origins via the CORS_ORIGINS env var (comma-separated)
+	# to enable credentialed requests from specific front-ends.
+	import os
+
+	cors_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
 	app.add_middleware(
 		CORSMiddleware,
-		allow_origins=["*"],
-		allow_credentials=True,
+		allow_origins=cors_origins or ["*"],
+		allow_credentials=bool(cors_origins),
 		allow_methods=["*"],
 		allow_headers=["*"],
 	)
+
+	ensure_dirs()
 
 	@app.on_event("startup")
 	def on_startup():
@@ -39,8 +49,8 @@ def create_app() -> FastAPI:
 	def dashboard_page():
 		return DASHBOARD_HTML
 
-	# Serve screenshots directory
-	app.mount("/screenshots", StaticFiles(directory="screenshots"), name="screenshots")
+	# Serve screenshots directory (created above via ensure_dirs)
+	app.mount("/screenshots", StaticFiles(directory=str(SCREENSHOTS_DIR)), name="screenshots")
 
 	app.include_router(router, prefix="/api/v1")
 	return app

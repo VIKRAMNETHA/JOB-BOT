@@ -7,11 +7,9 @@ migrate to keyring or OS keychain for production).
 import json
 import secrets
 import string
-from pathlib import Path
 from typing import Dict, Any, Optional
 from app.utils.logger import log
-
-CREDENTIALS_FILE = Path("storage/credentials.json")
+from app.utils.paths import CREDENTIALS_FILE
 
 
 def _ensure_storage():

@@ -10,13 +10,13 @@ Supports:
     Phase 4: Generic career sites (stub)
 """
 
-from pathlib import Path
+import json
 from typing import List, Dict, Any
 
 from app.utils.logger import log
 from app.config.settings import settings
 from app.parsers.resume_parser import parse_resume
-from app.services.application_tracker import log_statistics, record_application, is_already_applied
+from app.services.application_tracker import log_statistics, is_already_applied
 from app.agents.profile import get_profile
 
 try:
@@ -132,18 +132,26 @@ def run_agent(resume_path: str = None, max_applications: int = 5) -> Dict[str, A
                 "permissions": [],
                 "geolocation": None,
             }
-            # Load both platform sessions for authenticated job pages
-            from pathlib import Path as _Path
-            sessions = []
-            for sfile in ["storage/linkedin_session.json", "storage/naukri_session.json"]:
-                if _Path(sfile).exists():
-                    sessions.append(sfile)
-            if sessions:
-                # Playwright accepts only one storage_state file;
-                # we merge cookies manually if both exist.
-                ctx_kwargs["storage_state"] = sessions[0]
-                if len(sessions) > 1:
-                    log.info(f"[ENGINE] Loading primary session: {sessions[0]}")
+            # Load both platform sessions for authenticated job pages.
+            # Playwright only accepts a single storage_state, so merge the
+            # cookies/origins from every available session file into one dict.
+            from app.utils.paths import LINKEDIN_SESSION_FILE, NAUKRI_SESSION_FILE
+
+            merged_state = {"cookies": [], "origins": []}
+            loaded_any = False
+            for sfile in (LINKEDIN_SESSION_FILE, NAUKRI_SESSION_FILE):
+                if sfile.exists():
+                    try:
+                        state = json.loads(sfile.read_text(encoding="utf-8"))
+                        merged_state["cookies"].extend(state.get("cookies", []))
+                        merged_state["origins"].extend(state.get("origins", []))
+                        loaded_any = True
+                        log.info(f"[ENGINE] Loaded session: {sfile.name} "
+                                 f"({len(state.get('cookies', []))} cookies)")
+                    except Exception as exc:
+                        log.warning(f"[ENGINE] Could not load session {sfile}: {exc}")
+            if loaded_any:
+                ctx_kwargs["storage_state"] = merged_state
 
             context = browser.new_context(**ctx_kwargs)
             page = context.new_page()

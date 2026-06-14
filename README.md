@@ -46,8 +46,9 @@ python3 app/main.py
 ```
 
 ### Run the API server
+`create_app` is an application factory, so the `--factory` flag is required:
 ```bash
-python3 -m uvicorn app.api.server:create_app --reload --port 8000
+python3 -m uvicorn app.api.server:create_app --factory --reload --port 8000
 ```
 
 ### Run tests

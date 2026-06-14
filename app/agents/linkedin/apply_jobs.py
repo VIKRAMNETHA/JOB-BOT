@@ -7,13 +7,14 @@ from urllib.parse import quote
 from app.config.settings import settings
 from app.utils.logger import log
 from app.services.application_tracker import record_application, is_already_applied
+from app.utils.paths import LINKEDIN_SESSION_FILE
 
 try:
 	from playwright.sync_api import sync_playwright
 except Exception:
 	sync_playwright = None
 
-SESSION_FILE = "storage/linkedin_session.json"
+SESSION_FILE = str(LINKEDIN_SESSION_FILE)
 RESUME = settings.RESUME_PATH
 
 def _ensure_dirs():

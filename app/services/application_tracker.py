@@ -7,12 +7,11 @@ Called directly from apply_engine after each application.
 import json
 import tempfile
 import os
-from datetime import datetime, date
-from pathlib import Path
+from datetime import datetime
 from typing import Dict, Any, List, Optional
 from app.utils.logger import log
+from app.utils.paths import DATA_DIR
 
-DATA_DIR = Path("data")
 JSON_FILE = DATA_DIR / "applied_jobs.json"
 EXCEL_FILE = DATA_DIR / "job_applications.xlsx"
 
@@ -311,17 +310,6 @@ def get_dashboard_stats(jobs_found: int = 0, jobs_qualified: int = 0) -> Dict[st
         "total": stats["attempted"],
     }
 
-def clear_history(remove_excel: bool = False) -> None:
-    """Utility: clear JSON history (and optionally Excel) for testing or reset."""
-    try:
-        if JSON_FILE.exists():
-            JSON_FILE.unlink()
-        if remove_excel and EXCEL_FILE.exists():
-            EXCEL_FILE.unlink()
-        log.info("Application history cleared")
-    except Exception as exc:
-        log.error(f"Could not clear history: {exc}")
-
     return {
         "jobs_found": jobs_found,
         "jobs_qualified": jobs_qualified,
@@ -335,3 +323,14 @@ def clear_history(remove_excel: bool = False) -> None:
         "recent": recent,
         "status_counts": status_counts,
     }
+
+def clear_history(remove_excel: bool = False) -> None:
+    """Utility: clear JSON history (and optionally Excel) for testing or reset."""
+    try:
+        if JSON_FILE.exists():
+            JSON_FILE.unlink()
+        if remove_excel and EXCEL_FILE.exists():
+            EXCEL_FILE.unlink()
+        log.info("Application history cleared")
+    except Exception as exc:
+        log.error(f"Could not clear history: {exc}")

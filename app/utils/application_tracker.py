@@ -5,11 +5,11 @@ Tracks job application outcomes to data/applied_jobs.json.
 
 import json
 from datetime import datetime
-from pathlib import Path
 from typing import Dict, Any, List
 from app.utils.logger import log
+from app.utils.paths import DATA_DIR
 
-DATA_FILE = Path("data/applied_jobs.json")
+DATA_FILE = DATA_DIR / "applied_jobs.json"
 
 VALID_STATUSES = {"SUCCESS", "FAILED", "SKIPPED", "REQUIRES_MANUAL_ACTION"}
 

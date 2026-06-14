@@ -7,13 +7,14 @@ from urllib.parse import quote
 from app.config.settings import settings
 from app.utils.logger import log
 from app.services.application_tracker import record_application, is_already_applied
+from app.utils.paths import NAUKRI_SESSION_FILE
 
 try:
 	from playwright.sync_api import sync_playwright
 except Exception:
 	sync_playwright = None
 
-SESSION_FILE = "storage/naukri_session.json"
+SESSION_FILE = str(NAUKRI_SESSION_FILE)
 
 def _ensure_dirs():
 	Path("screenshots/applications").mkdir(parents=True, exist_ok=True)
@@ -117,15 +118,23 @@ def _fill_common_fields(page) -> List[str]:
 	return filled
 
 def _detect_success(page) -> bool:
-	"""Detect if application was successfully submitted."""
+	"""Detect if an application was actually submitted.
+
+	Requires positive confirmation — either an explicit success message or an
+	"Applied" status on the button. The mere absence of an "Apply" button is NOT
+	treated as success, because it also happens on errors, slow loads, modals,
+	and blocked pages (which previously caused false-positive records).
+	"""
 	try:
-		for text in ["successfully applied", "application sent", "applied successfully", "thank you"]:
+		for text in ["successfully applied", "application sent", "applied successfully",
+		             "you have applied", "applied to this job"]:
 			if page.locator(f"text={text}").count():
 				return True
-		# Check for absence of apply button
-		apply_btns = page.locator("button:has-text('Apply')").count()
-		if not apply_btns:
-			return True
+		# A button/label that now reads "Applied" is a reliable positive signal.
+		for sel in ["button:has-text('Applied')", "span:has-text('Applied')",
+		            "[class*='applied']"]:
+			if page.locator(sel).count():
+				return True
 	except Exception:
 		pass
 	return False

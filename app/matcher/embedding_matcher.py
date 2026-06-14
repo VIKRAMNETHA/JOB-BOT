@@ -10,6 +10,21 @@ from app.utils.logger import log
 # Lazy-loaded model singleton
 _model = None
 
+
+def _job_text(job: Dict[str, Any]) -> str:
+    """Build the text used to represent a job for matching.
+
+    Uses the full job description when available (the strongest signal) and
+    falls back to title/company/location metadata otherwise.
+    """
+    parts = [
+        job.get("title", ""),
+        job.get("company", ""),
+        job.get("location", ""),
+        job.get("description", "") or job.get("summary", ""),
+    ]
+    return ". ".join(p for p in parts if p)
+
 def _load_model():
     """Lazy-load the sentence-transformers model."""
     global _model
@@ -66,17 +81,13 @@ def match_jobs_to_profile(
         # Fallback keyword scoring
         scored = []
         for job in jobs:
-            job_text = f"{job.get('title', '')} {job.get('company', '')} {job.get('location', '')}"
-            score = compute_similarity(job_text, profile_text)
+            score = compute_similarity(_job_text(job), profile_text)
             job["embedding_score"] = round(score * 100, 1)
             scored.append(job)
         return scored
 
     # Batch encode for efficiency
-    job_texts = [
-        f"{job.get('title', '')}. {job.get('company', '')}. {job.get('location', '')}."
-        for job in jobs
-    ]
+    job_texts = [_job_text(job) for job in jobs]
 
     log.info(f"Computing embeddings for {len(job_texts)} jobs...")
     embeddings_jobs = model.encode(job_texts, convert_to_tensor=True, show_progress_bar=False)

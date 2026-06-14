@@ -5,3 +5,13 @@ __pycache__/
 *.pyc
 logs/
 screenshots/
+debug/
+
+# Browser session state and credentials — never commit (contain auth cookies)
+storage/*.json
+app/storage/*.json
+
+# Local runtime data / generated artifacts
+data/*.db
+data/*.json
+data/*.xlsx

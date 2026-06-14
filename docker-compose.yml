@@ -1,0 +1,65 @@
+services:
+  job-agent:
+    build: .
+    container_name: job-agent
+    env_file:
+      - .env
+    volumes:
+      - ./storage:/app/storage
+      - ./screenshots:/app/screenshots
+      - ./logs:/app/logs
+      - ./data:/app/data
+      - ./:/app:ro
+    command: python -m app.main
+    restart: "no"
+
+  debug:
+    build: .
+    container_name: job-agent-debug
+    env_file:
+      - .env
+    volumes:
+      - ./:/app
+      - ./storage:/app/storage
+    stdin_open: true
+    tty: true
+    command: /bin/bash
+
+  debug-vnc:
+    image: accetto/ubuntu-vnc-xfce:latest
+    container_name: job-agent-debug-vnc
+    restart: "no"
+    ports:
+      - "6080:5800" # noVNC web UI
+    volumes:
+      - ./storage:/home/headless/work/storage:rw
+      - ./screenshots:/home/headless/work/screenshots:rw
+      - ./resumes:/home/headless/work/resumes:rw
+      - ./:/home/headless/workrepo:rw
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=UTC
+      - HOME=/home/headless
+    shm_size: '1gb'
+
+  app:
+    build: .
+    container_name: job-agent-ai
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./storage:/app/storage
+      - ./screenshots:/app/screenshots
+      - ./resumes:/app/resumes
+    ports:
+      - "8000:8000"
+    working_dir: /app
+    environment:
+      - PYTHONPATH=/app
+    command: >
+      sh -c "
+        python -m app.main --run --resume resumes/VIKRAM_GUNTUKA_RESUME.pdf --max-applications 10 &&
+        python -m uvicorn app.api.server:create_app --host 0.0.0.0 --port 8000
+      "

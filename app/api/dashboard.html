@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Job Agent Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      line-height: 1.6;
+    }
+    .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 24px; border-bottom: 1px solid #334155;
+      margin-bottom: 24px;
+    }
+    header h1 { font-size: 28px; color: #f8fafc; }
+    .header-right { display: flex; align-items: center; gap: 12px; }
+    .refresh-btn {
+      background: #3b82f6; color: #fff; border: none;
+      padding: 10px 20px; border-radius: 8px; cursor: pointer;
+      font-size: 14px; font-weight: 500;
+    }
+    .refresh-btn:hover { background: #2563eb; }
+    .start-btn {
+      background: #22c55e; color: #fff; border: none;
+      padding: 10px 24px; border-radius: 8px; cursor: pointer;
+      font-size: 14px; font-weight: 600;
+    }
+    .start-btn:hover { background: #16a34a; }
+    .start-btn:disabled {
+      background: #3f3f46; color: #a1a1aa; cursor: not-allowed;
+    }
+    .status-badge {
+      padding: 6px 14px; border-radius: 20px; font-size: 13px;
+      font-weight: 500; display: none;
+    }
+    .status-running {
+      background: #14532d; color: #86efac; display: inline-block;
+      animation: pulse 2s infinite;
+    }
+    .status-idle { background: #1e293b; color: #94a3b8; display: inline-block; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .max-apps-input {
+      background: #1e293b; border: 1px solid #475569; color: #e2e8f0;
+      padding: 8px 12px; border-radius: 6px; width: 60px; font-size: 14px;
+      text-align: center;
+    }
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+    .stat-card {
+      background: #1e293b; border-radius: 12px; padding: 20px;
+      border: 1px solid #334155;
+    }
+    .stat-card .label { font-size: 13px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-card .value { font-size: 32px; font-weight: 700; margin-top: 8px; }
+    .stat-card.success .value { color: #22c55e; }
+    .stat-card.failed .value { color: #ef4444; }
+    .stat-card.info .value { color: #3b82f6; }
+    .stat-card.warn .value { color: #f59e0b; }
+    .charts-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 24px; margin-bottom: 24px;
+    }
+    .chart-card {
+      background: #1e293b; border-radius: 12px; padding: 20px;
+      border: 1px solid #334155;
+    }
+    .chart-card h3 { font-size: 16px; margin-bottom: 16px; color: #cbd5e1; }
+    .table-card {
+      background: #1e293b; border-radius: 12px; padding: 20px;
+      border: 1px solid #334155; overflow-x: auto;
+    }
+    .table-card h3 { font-size: 16px; margin-bottom: 16px; color: #cbd5e1; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #334155; }
+    th { font-size: 12px; text-transform: uppercase; color: #94a3b8; font-weight: 600; }
+    td { font-size: 14px; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 6px;
+      font-size: 12px; font-weight: 500;
+    }
+    .badge-success { background: #14532d; color: #86efac; }
+    .badge-failed { background: #7f1d1d; color: #fca5a5; }
+    .badge-skipped { background: #713f12; color: #fde047; }
+    .badge-manual { background: #1e3a5f; color: #93c5fd; }
+    .platform-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid #334155;
+    }
+    .platform-item:last-child { border-bottom: none; }
+    .platform-name { font-weight: 500; text-transform: capitalize; }
+    .platform-stats { display: flex; gap: 12px; font-size: 13px; }
+    .platform-stats span { color: #94a3b8; }
+    .loading { text-align: center; padding: 40px; color: #64748b; }
+    .error { text-align: center; padding: 40px; color: #ef4444; }
+    .proof-card {
+      background: #1e293b; border-radius: 12px; padding: 20px;
+      border: 1px solid #334155; margin-bottom: 24px;
+    }
+    .proof-card h3 { font-size: 16px; margin-bottom: 16px; color: #cbd5e1; }
+    .proof-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .proof-item {
+      background: #0f172a; border-radius: 8px; padding: 12px;
+      border: 1px solid #334155;
+    }
+    .proof-item .proof-title {
+      font-size: 13px; font-weight: 600; margin-bottom: 8px;
+      color: #e2e8f0; display: flex; justify-content: space-between; align-items: center;
+    }
+    .proof-item .proof-title .badge { font-size: 10px; padding: 2px 8px; }
+    .proof-screenshots {
+      display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px;
+    }
+    .proof-screenshots a {
+      display: block; width: 80px; height: 60px; border-radius: 4px;
+      overflow: hidden; border: 1px solid #475569; background: #1e293b;
+      text-decoration: none; position: relative;
+    }
+    .proof-screenshots a img {
+      width: 100%; height: 100%; object-fit: cover;
+    }
+    .proof-screenshots a .ss-label {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: rgba(0,0,0,0.7); font-size: 9px; color: #fff;
+      padding: 2px 4px; text-align: center;
+    }
+    .proof-url {
+      font-size: 12px; color: #64748b; word-break: break-all;
+    }
+    .proof-url a { color: #3b82f6; text-decoration: none; }
+    .proof-url a:hover { text-decoration: underline; }
+    .verify-guide {
+      background: #1e293b; border-radius: 12px; padding: 20px;
+      border: 1px solid #334155; margin-bottom: 24px;
+    }
+    .verify-guide h3 { font-size: 16px; margin-bottom: 12px; color: #cbd5e1; }
+    .verify-guide ul { padding-left: 20px; }
+    .verify-guide li { font-size: 14px; color: #94a3b8; margin-bottom: 8px; }
+    .verify-guide li strong { color: #e2e8f0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Job Agent Dashboard</h1>
+      <div class="header-right">
+        <span class="status-badge status-idle" id="status-badge">Idle</span>
+        <label style="font-size:13px;color:#94a3b8">Max:</label>
+        <input type="number" class="max-apps-input" id="max-apps" value="5" min="1" max="20">
+        <button class="start-btn" id="start-btn" onclick="startAgent()">Start Job Agent</button>
+        <button class="refresh-btn" onclick="loadData()">Refresh</button>
+      </div>
+    </header>
+
+    <div id="loading" class="loading">Loading analytics...</div>
+    <div id="error" class="error" style="display:none;"></div>
+    <div id="content" style="display:none;">
+      <div class="stats-grid" id="stats-grid"></div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3>Daily Applications (Last 14 Days)</h3>
+          <canvas id="dailyChart" height="200"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>Platform Breakdown</h3>
+          <canvas id="platformChart" height="200"></canvas>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3>Status Distribution</h3>
+          <canvas id="statusChart" height="200"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>Platform Performance</h3>
+          <div id="platform-list"></div>
+        </div>
+      </div>
+
+      <div class="proof-card">
+        <h3>Proof & Verification (Last 10 Applications)</h3>
+        <div id="proof-grid" class="proof-grid"></div>
+      </div>
+
+      <div class="verify-guide">
+        <h3>How to Verify Applications Are Real</h3>
+        <ul>
+          <li><strong>Screenshots:</strong> Click any thumbnail above to see the actual browser state at each step (loaded, applied, success).</li>
+          <li><strong>Confirmation URLs:</strong> SUCCESS entries show the final page URL — open it to confirm "Thank you" or "Application Submitted".</li>
+          <li><strong>Check Your Email:</strong> Most companies send confirmation emails within minutes. Search your inbox for "application received".</li>
+          <li><strong>LinkedIn "Applied" Badge:</strong> Go to LinkedIn Jobs > My Jobs — Easy Apply jobs show as "Applied" in the Saved/Applied tab.</li>
+          <li><strong>Run Visibly:</strong> Set <code>HEADLESS=false</code> in your <code>.env</code> to watch the browser apply live.</li>
+        </ul>
+      </div>
+
+      <div class="table-card">
+        <h3>Recent Applications</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Platform</th>
+              <th>Company</th>
+              <th>Job Title</th>
+              <th>Status</th>
+              <th>Proof</th>
+            </tr>
+          </thead>
+          <tbody id="recent-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let dailyChart, platformChart, statusChart;
+
+    function badgeClass(status) {
+      const s = (status || '').toLowerCase();
+      if (s === 'success') return 'badge-success';
+      if (s === 'failed') return 'badge-failed';
+      if (s === 'requires_manual_action') return 'badge-manual';
+      return 'badge-skipped';
+    }
+
+    function renderStats(data) {
+      const grid = document.getElementById('stats-grid');
+      const cards = [
+        { label: 'Total Applied', value: data.applied, cls: 'info' },
+        { label: 'Successful', value: data.success, cls: 'success' },
+        { label: 'Failed', value: data.failed, cls: 'failed' },
+        { label: 'Success Rate', value: data.success_rate + '%', cls: 'warn' },
+        { label: 'Today', value: data.today, cls: 'info' },
+        { label: 'Platforms', value: Object.keys(data.platforms || {}).length, cls: 'info' },
+      ];
+      grid.innerHTML = cards.map(c => `
+        <div class="stat-card ${c.cls}">
+          <div class="label">${c.label}</div>
+          <div class="value">${c.value}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderDailyChart(daily) {
+      const ctx = document.getElementById('dailyChart').getContext('2d');
+      const labels = Object.keys(daily);
+      const values = Object.values(daily);
+      if (dailyChart) dailyChart.destroy();
+      dailyChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels.map(d => d.slice(5)),
+          datasets: [{
+            label: 'Applications',
+            data: values,
+            borderColor: '#3b82f6',
+            backgroundColor: 'rgba(59,130,246,0.1)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 4,
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { color: '#334155' }, ticks: { color: '#94a3b8' } },
+            y: { grid: { color: '#334155' }, ticks: { color: '#94a3b8', stepSize: 1 } }
+          }
+        }
+      });
+    }
+
+    function renderPlatformChart(platforms) {
+      const ctx = document.getElementById('platformChart').getContext('2d');
+      const labels = Object.keys(platforms).map(p => p.charAt(0).toUpperCase() + p.slice(1));
+      const data = Object.values(platforms).map(p => p.total);
+      if (platformChart) platformChart.destroy();
+      platformChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: labels,
+          datasets: [{
+            data: data,
+            backgroundColor: ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899'],
+            borderWidth: 0,
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: 'right', labels: { color: '#cbd5e1' } }
+          }
+        }
+      });
+    }
+
+    function renderStatusChart(status) {
+      const ctx = document.getElementById('statusChart').getContext('2d');
+      if (statusChart) statusChart.destroy();
+      statusChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Success', 'Failed', 'Skipped'],
+          datasets: [{
+            label: 'Count',
+            data: [status.success, status.failed, status.skipped],
+            backgroundColor: ['#22c55e', '#ef4444', '#f59e0b'],
+            borderRadius: 6,
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#cbd5e1' } },
+            y: { grid: { color: '#334155' }, ticks: { color: '#94a3b8', stepSize: 1 } }
+          }
+        }
+      });
+    }
+
+    function renderPlatformList(platforms) {
+      const el = document.getElementById('platform-list');
+      const items = Object.entries(platforms).sort((a, b) => b[1].total - a[1].total);
+      el.innerHTML = items.map(([name, stats]) => `
+        <div class="platform-item">
+          <span class="platform-name">${name}</span>
+          <div class="platform-stats">
+            <span>Total: ${stats.total}</span>
+            <span style="color:#22c55e">Success: ${stats.success}</span>
+            <span style="color:#ef4444">Failed: ${stats.failed}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderProof(recent) {
+      const grid = document.getElementById('proof-grid');
+      // Filter out null/empty screenshot entries
+      const items = recent.filter(r => {
+        const validSs = (r.screenshots || []).filter(s => s && typeof s === 'string' && s.trim() !== '');
+        return validSs.length > 0 || (r.confirmation_url && typeof r.confirmation_url === 'string');
+      }).slice(0, 10);
+      if (!items.length) {
+        grid.innerHTML = '<div style="color:#64748b;font-size:14px">No proof data yet. Run the agent to generate screenshots.</div>';
+        return;
+      }
+      grid.innerHTML = items.map(r => {
+        const ss = (r.screenshots || []).filter(s => s && typeof s === 'string' && s.trim() !== '').slice(0, 4);
+        const ssHtml = ss.map((s, i) => {
+          const label = s.split('_').pop().replace('.png', '') || 'ss' + i;
+          return `<a href="${s}" target="_blank" title="${s}"><img src="${s}" onerror="this.style.display='none';this.parentElement.innerHTML='<span class=\\'ss-label\\'>${label}</span>'" alt=""><span class="ss-label">${label}</span></a>`;
+        }).join('');
+        const confUrl = (r.confirmation_url && typeof r.confirmation_url === 'string') ? `<div class="proof-url">Confirm: <a href="${r.confirmation_url}" target="_blank">${r.confirmation_url.substring(0, 60)}${r.confirmation_url.length > 60 ? '...' : ''}</a></div>` : '';
+        return `
+          <div class="proof-item">
+            <div class="proof-title">
+              <span>${r.title || 'Unknown'} @ ${r.company || '?'}</span>
+              <span class="badge ${badgeClass(r.status)}">${r.status}</span>
+            </div>
+            <div class="proof-screenshots">${ssHtml}</div>
+            ${confUrl}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRecent(recent) {
+      const tbody = document.getElementById('recent-table');
+      tbody.innerHTML = recent.map(r => {
+        const validSs = (r.screenshots || []).filter(s => s && typeof s === 'string' && s.trim() !== '');
+        const proof = validSs.length
+          ? `<a href="${validSs[0]}" target="_blank" style="color:#3b82f6;font-size:12px">Screenshot</a>`
+          : ((r.confirmation_url && typeof r.confirmation_url === 'string') ? `<a href="${r.confirmation_url}" target="_blank" style="color:#3b82f6;font-size:12px">URL</a>` : '-');
+        return `
+        <tr>
+          <td>${(r.date || '').split(' ')[0]}</td>
+          <td style="text-transform:capitalize">${r.platform || 'unknown'}</td>
+          <td>${r.company || '-'}</td>
+          <td>${r.title || '-'}</td>
+          <td><span class="badge ${badgeClass(r.status)}">${r.status}</span></td>
+          <td>${proof}</td>
+        </tr>
+      `;
+      }).join('');
+    }
+
+    async function loadData() {
+      document.getElementById('loading').style.display = 'block';
+      document.getElementById('error').style.display = 'none';
+      document.getElementById('content').style.display = 'none';
+
+      try {
+        const res = await fetch('/api/v1/stats');
+        if (!res.ok) throw new Error('Failed to fetch stats');
+        const data = await res.json();
+
+        renderStats(data);
+        renderDailyChart(data.daily_trend);
+        renderPlatformChart(data.platforms);
+        renderStatusChart(data.status_counts);
+        renderPlatformList(data.platforms);
+        renderProof(data.recent);
+        renderRecent(data.recent);
+
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('content').style.display = 'block';
+      } catch (err) {
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('error').textContent = 'Error: ' + err.message;
+        document.getElementById('error').style.display = 'block';
+      }
+    }
+
+    let isRunning = false;
+    let refreshInterval = null;
+
+    function setStatus(running) {
+      const badge = document.getElementById('status-badge');
+      const btn = document.getElementById('start-btn');
+      isRunning = running;
+      if (running) {
+        badge.className = 'status-badge status-running';
+        badge.textContent = 'Running...';
+        btn.disabled = true;
+        btn.textContent = 'Running...';
+        // Auto-refresh stats every 30 seconds while running
+        if (!refreshInterval) {
+          refreshInterval = setInterval(loadData, 30000);
+        }
+      } else {
+        badge.className = 'status-badge status-idle';
+        badge.textContent = 'Idle';
+        btn.disabled = false;
+        btn.textContent = 'Start Job Agent';
+        if (refreshInterval) {
+          clearInterval(refreshInterval);
+          refreshInterval = null;
+        }
+      }
+    }
+
+    async function startAgent() {
+      if (isRunning) return;
+      const maxApps = parseInt(document.getElementById('max-apps').value) || 5;
+      setStatus(true);
+      try {
+        const res = await fetch(`/api/v1/run?max_applications=${maxApps}`, { method: 'POST' });
+        const data = await res.json();
+        if (res.ok) {
+          alert(`Job agent started! ${data.message} (max: ${maxApps})`);
+        } else {
+          alert('Failed to start: ' + (data.detail || 'Unknown error'));
+          setStatus(false);
+        }
+        // Auto stop status after 15 minutes (typical run time)
+        setTimeout(() => setStatus(false), 900000);
+      } catch (err) {
+        alert('Error: ' + err.message);
+        setStatus(false);
+      }
+    }
+
+    loadData();
+  </script>
+</body>
+</html>

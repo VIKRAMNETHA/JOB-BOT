@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+.git/
+.DS_Store
+node_modules/
+tests/
+*.sqlite3
+*.log
+.env
+storage/
+logs/
+screenshots/

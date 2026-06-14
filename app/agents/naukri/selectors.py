@@ -1,0 +1,16 @@
+"""Naukri page CSS selectors."""
+
+LOGIN_USERNAME = "input[placeholder*='Enter Email ID']"
+LOGIN_PASSWORD = "input[placeholder*='Enter Password']"
+LOGIN_SUBMIT = "button[type='submit']"
+
+JOB_SEARCH_KEYWORD = "input[name='keyword']"
+JOB_SEARCH_LOCATION = "input[name='location']"
+JOB_SEARCH_SUBMIT = "button[type='submit']"
+JOB_CARDS = ".jobTuple"
+JOB_TITLE = ".title"
+JOB_COMPANY = ".subTitle"
+JOB_LOCATION = ".loc"
+JOB_EXPERIENCE = ".exp"
+JOB_LINK = ".title a"
+APPLY_BUTTON = "button[type='button'][class*='apply']"
